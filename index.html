@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Contract Risk Analyzer</title>
+    <!-- Load Tailwind CSS and Lucide Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        .container {
+            max-width: 1100px;
+            min-height: 80vh;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transition: all 0.3s ease;
+        }
+        /* Color Coding for Risk Levels */
+        .risk-high { background-color: #fee2e2; border-left: 4px solid #dc2626; } /* Red-100 */
+        .risk-medium { background-color: #fffbeb; border-left: 4px solid #f59e0b; } /* Amber-100 */
+        .risk-low { background-color: #ecfdf5; border-left: 4px solid #10b981; } /* Green-100 */
+        
+        .tab-btn.active {
+            border-bottom: 3px solid #4f46e5;
+            color: #4f46e5;
+        }
+
+        /* Styling for Snippet Highlighting */
+        .highlight {
+            background-color: #fcd34d; /* Amber-300 */
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        
+        /* Chat Bubble Styles */
+        .chat-container {
+            height: 60vh;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+        }
+        .user-bubble {
+            background-color: #4f46e5;
+            color: white;
+            align-self: flex-end;
+            border-radius: 12px 12px 0 12px;
+            max-width: 80%;
+        }
+        .ai-bubble {
+            background-color: #f3f4f6;
+            color: #1f2937;
+            align-self: flex-start;
+            border-radius: 12px 12px 12px 0;
+            max-width: 80%;
+        }
+        /* Style for the Recommendations */
+        .recommendation-btn {
+            background-color: #e0e7ff;
+            color: #4f46e5;
+            border: 1px solid #c7d2fe;
+            transition: background-color 0.2s;
+        }
+        .recommendation-btn:hover {
+            background-color: #c7d2fe;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex justify-center min-h-screen">
+
+    <div class="container w-full bg-white rounded-xl p-6 md:p-10">
+        
+        <h1 class="text-3xl font-extrabold mb-2 text-gray-900 flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-3 text-indigo-600">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline><line x1="16" x2="8" y1="13" y2="13"></line><line x1="16" x2="8" y1="17" y2="17"></line><line x1="10" x2="8" y1="9" y2="9"></line>
+            </svg>
+            AI Contract Risk Assistant
+        </h1>
+        <p class="text-gray-500 mb-6">Upload a contract (PDF/TXT) to analyze risks, obligations, and key terms using Gemini's multimodal capabilities, then chat with the AI about the results.</p>
+
+        <!-- Configuration & Upload Area -->
+        <div id="config-upload" class="bg-gray-50 p-6 rounded-xl border border-gray-200 mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-gray-700">1. Configuration & Contract Upload</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                
+                <!-- API Key Input -->
+                <div class="col-span-1 md:col-span-1">
+                    <label for="api-key" class="text-sm font-medium text-gray-700 mb-1 block">Gemini API Key:</label>
+                    <input type="password" id="api-key" placeholder="Enter your Gemini API Key..."
+                           class="p-2 w-full border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                </div>
+                
+                <!-- File Input -->
+                <div class="col-span-1 md:col-span-1">
+                    <label for="file-upload" class="text-sm font-medium text-gray-700 mb-1 block">Contract File (PDF or TXT):</label>
+                    <input type="file" id="file-upload" accept=".txt,application/pdf" 
+                           class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                </div>
+                
+                <!-- Analyze Button -->
+                <button id="analyze-btn" disabled
+                        class="col-span-1 md:col-span-1 w-full bg-indigo-600 text-white py-2.5 rounded-lg font-bold hover:bg-indigo-700 transition duration-150 ease-in-out disabled:bg-indigo-300">
+                    Analyze Contract
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mt-3 italic">Gemini will automatically determine the client's risk profile (Small, Medium, or Large) from the document content to tailor mitigation advice.</p>
+        </div>
+
+        <!-- Status Message -->
+        <div id="status-message" class="text-center py-2 px-4 text-sm hidden rounded-lg mb-8 shadow-md"></div>
+
+        <!-- Analysis Results Area -->
+        <div id="results-area" class="hidden">
+            
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2 mb-4">2. Analysis Breakdown</h2>
+
+            <!-- Tabs Navigation -->
+            <div class="flex border-b border-gray-200 mb-6 overflow-x-auto">
+                <button data-tab="summary" class="tab-btn active px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Summary & Alerts</button>
+                <button data-tab="risks" class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Risk Clauses</button>
+                <button data-tab="obligations" class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Obligations</button>
+                <button data-tab="mitigation" class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Mitigation & Recommendations</button>
+                <button data-tab="document" class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Original Document</button>
+                <button data-tab="chat" class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 transition duration-150 whitespace-nowrap">Chat Assistant</button>
+            </div>
+
+            <!-- Tab Content -->
+            <div id="tab-content" class="min-h-[300px] pb-6">
+                
+                <!-- 1. Summary & Alerts Tab -->
+                <div id="tab-summary" class="tab-panel">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                        <!-- Expiry Date Card -->
+                        <div class="bg-indigo-50 p-5 rounded-xl shadow-md border-t-4 border-indigo-500">
+                            <h3 class="text-sm font-semibold text-indigo-700 mb-1">Contract Expiry Date</h3>
+                            <div id="expiry-date-display" class="text-2xl font-bold text-indigo-800">N/A</div>
+                        </div>
+                        <!-- Renewal Alert Card -->
+                        <div class="bg-yellow-50 p-5 rounded-xl shadow-md border-t-4 border-yellow-500 lg:col-span-2">
+                            <h3 class="text-sm font-semibold text-yellow-700 mb-1">Renewal/Termination Alert</h3>
+                            <div id="renewal-alert-display" class="text-md font-medium text-yellow-800">No alert information extracted.</div>
+                        </div>
+                    </div>
+
+                    <!-- Contract Summary -->
+                    <div>
+                        <h3 class="text-xl font-semibold mb-3 text-gray-700 border-b pb-2">Contract Overview Summary</h3>
+                        <div id="summary-display" class="bg-white p-4 rounded-lg border border-gray-200 text-gray-700 italic leading-relaxed">
+                            Summary will appear here after analysis.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Risk Clauses Tab -->
+                <div id="tab-risks" class="tab-panel hidden">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 space-y-3 sm:space-y-0">
+                        <h3 class="text-xl font-semibold text-gray-700">Risk Analysis (Total: <span id="risk-count">0</span>)</h3>
+                        <div class="flex space-x-3">
+                            <!-- Filter Dropdown -->
+                            <select id="risk-filter" class="p-2 border border-gray-300 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="All">Filter by Risk (All)</option>
+                                <option value="High">High Risk</option>
+                                <option value="Medium">Medium Risk</option>
+                                <option value="Low">Low Risk</option>
+                            </select>
+                            <!-- Sort Dropdown -->
+                            <select id="risk-sort" class="p-2 border border-gray-300 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="risk-desc">Sort by Risk (High to Low)</option>
+                                <option value="risk-asc">Sort by Risk (Low to High)</option>
+                                <option value="title-asc">Sort by Title (A-Z)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div id="risk-clauses-list" class="space-y-4">
+                        <p class="text-gray-500">Risk clauses will be displayed here.</p>
+                    </div>
+                </div>
+
+                <!-- 3. Obligations Tab -->
+                <div id="tab-obligations" class="tab-panel hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Key Obligations Extracted (Total: <span id="obligations-count">0</span>)</h3>
+                    
+                    <div id="obligations-list" class="space-y-4">
+                        <!-- Obligations will be injected here -->
+                        <p class="text-gray-500">No key obligations extracted.</p>
+                    </div>
+                </div>
+
+                <!-- 4. Mitigation Tab -->
+                <div id="tab-mitigation" class="tab-panel hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Mitigation Strategies for <span id="client-size-display" class="text-indigo-600 font-bold">...</span> Client</h3>
+                    <div id="mitigation-list" class="space-y-4">
+                        <p class="text-gray-500">Mitigation recommendations, based on the inferred client revenue, will be displayed here.</p>
+                    </div>
+                </div>
+
+                <!-- 5. Original Document Tab -->
+                <div id="tab-document" class="tab-panel hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Contract Text View / PDF Viewer</h3>
+                    <div id="document-status" class="bg-yellow-100 p-4 rounded-lg text-yellow-800 mb-4 text-sm font-medium">
+                        Loading document view...
+                    </div>
+                    <!-- This container will hold either the PDF iframe or the TXT pre block -->
+                    <div id="document-viewer-container" class="relative w-full border border-gray-300 rounded-lg overflow-hidden">
+                        <!-- Content injected by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- 6. Chat Assistant Tab -->
+                <div id="tab-chat" class="tab-panel hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Chat with the Contract AI</h3>
+                    
+                    <div id="chat-recommendations" class="mb-4 p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+                        <p class="text-sm font-semibold text-indigo-700 mb-2">Suggested Questions:</p>
+                        <div id="recommendations-list" class="flex flex-wrap gap-2">
+                             <span class="text-gray-500 text-sm">Analyze a contract first to unlock the chat assistant!</span>
+                        </div>
+                    </div>
+
+                    <div id="chat-display" class="chat-container flex flex-col space-y-4 p-4 rounded-lg shadow-inner">
+                        <div class="ai-bubble p-3 self-start shadow-md text-sm">
+                            Hello! Upload and analyze a contract to start asking me questions about the document, risks, obligations, and mitigation strategies.
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex space-x-2">
+                        <input type="text" id="chat-input" placeholder="Ask about risks, dates, or mitigation strategies..." disabled
+                               class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        <button id="chat-send-btn" disabled
+                                class="bg-indigo-600 text-white p-3 rounded-lg font-semibold hover:bg-indigo-700 transition duration-150 disabled:bg-indigo-300 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const API_MODEL = "gemini-2.5-flash-preview-05-20";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${API_MODEL}:generateContent`;
+        const MAX_RETRIES = 3;
+        const INITIAL_BACKOFF_MS = 1000;
+
+        // Structured JSON Schema for Main Analysis
+        const ANALYSIS_SCHEMA = {
+            type: "OBJECT",
+            properties: {
+                client_revenue_size: { type: "STRING", enum: ["Small", "Medium", "Large"], description: "The inferred client revenue size based on contract terms (e.g., liability caps, contract value, project scope)." },
+                summary: { type: "STRING", description: "A single paragraph, high-level summary of the entire contract's purpose and key terms." },
+                expiry_date: { type: "STRING", description: "The main contract expiry date, formatted as YYYY-MM-DD or 'Perpetual' if no date is found." },
+                renewal_alert: { type: "STRING", description: "A concise sentence (max 20 words) about the renewal status or deadline, or 'N/A' if not applicable." },
+                risk_clauses: {
+                    type: "ARRAY",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            clause_title: { type: "STRING", description: "The name or brief title of the risk clause." },
+                            risk_level: { type: "STRING", enum: ["High", "Medium", "Low"], description: "The determined risk level, must be 'High', 'Medium', or 'Low'." },
+                            detail: { type: "STRING", description: "A concise explanation of the risk and its potential impact." },
+                            text_snippet: { type: "STRING", description: "The exact sentence or short paragraph (max 50 words) from the contract text that defines this specific risk clause." }
+                        },
+                        required: ["clause_title", "risk_level", "detail", "text_snippet"]
+                    }
+                },
+                obligations: {
+                    type: "ARRAY",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            obligation_title: { type: "STRING", description: "A brief title for the required action or duty." },
+                            responsible_party: { type: "STRING", description: "The party responsible for the obligation (e.g., 'Client', 'Vendor', 'Both')." },
+                            due_date: { type: "STRING", description: "The date or condition when the obligation is due (e.g., '2025-01-01', 'Upon termination')." }
+                        },
+                        required: ["obligation_title", "responsible_party", "due_date"]
+                    }
+                },
+                mitigation_recommendations: {
+                    type: "ARRAY",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            risk_clause_title: { type: "STRING", description: "The title of the risk clause this mitigation addresses." },
+                            strategy: { type: "STRING", description: "The specific action to take to mitigate the risk, tailored to the inferred client's revenue size and stating how the risk is lowered (e.g., 'Negotiate cap to 5% of Annual Revenue')." },
+                            cost_impact: { type: "STRING", enum: ["Low", "Medium", "High"], description: "The estimated effort/cost to implement the strategy." }
+                        },
+                        required: ["risk_clause_title", "strategy", "cost_impact"]
+                    }
+                }
+            },
+            required: ["client_revenue_size", "summary", "expiry_date", "renewal_alert", "risk_clauses", "obligations", "mitigation_recommendations"]
+        };
+        
+        // Structured JSON Schema for Chat Recommendations
+        const RECOMMENDATION_SCHEMA = {
+            type: "OBJECT",
+            properties: {
+                suggestions: {
+                    type: "ARRAY",
+                    items: {
+                        type: "STRING",
+                        description: "A concise, follow-up question related to the contract or the analysis results."
+                    },
+                    maxItems: 4
+                }
+            },
+            required: ["suggestions"]
+        };
+
+
+        // --- UI Elements ---
+        const apiKeyInput = document.getElementById('api-key');
+        const fileUploadInput = document.getElementById('file-upload');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const statusMessage = document.getElementById('status-message');
+        const resultsArea = document.getElementById('results-area');
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        const summaryDisplay = document.getElementById('summary-display');
+        const expiryDateDisplay = document.getElementById('expiry-date-display');
+        const renewalAlertDisplay = document.getElementById('renewal-alert-display');
+        const riskClausesList = document.getElementById('risk-clauses-list');
+        const obligationsList = document.getElementById('obligations-list');
+        const mitigationList = document.getElementById('mitigation-list');
+        const clientSizeDisplay = document.getElementById('client-size-display');
+        const riskFilter = document.getElementById('risk-filter');
+        const riskSort = document.getElementById('risk-sort');
+        const riskCount = document.getElementById('risk-count');
+        const obligationsCount = document.getElementById('obligations-count');
+        const documentViewerContainer = document.getElementById('document-viewer-container');
+        const chatDisplay = document.getElementById('chat-display');
+        const chatInput = document.getElementById('chat-input');
+        const chatSendBtn = document.getElementById('chat-send-btn');
+        const recommendationsList = document.getElementById('recommendations-list');
+        let documentTextDisplay = null; // Will be set dynamically
+
+        // --- State ---
+        let selectedFile = null;
+        let contractBase64 = '';
+        let contractMimeType = '';
+        let contractRawText = ''; // Stores raw text for TXT files for highlighting
+        let analysisData = null; // Stores the complete parsed analysis
+        let chatHistory = []; // Stores the chat conversation context
+
+        // --- Utility Functions ---
+
+        /** Handles exponential backoff for API retries. */
+        async function fetchWithRetry(fn) {
+            for (let i = 0; i < MAX_RETRIES; i++) {
+                try {
+                    return await fn();
+                } catch (error) {
+                    if (i === MAX_RETRIES - 1) {
+                        throw error;
+                    }
+                    const delay = INITIAL_BACKOFF_MS * Math.pow(2, i);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        /** Converts a File object to a Base64 string (for API payload) */
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64Data = e.target.result.split(',')[1];
+                    resolve(base64Data);
+                };
+                reader.onerror = (e) => reject(new Error('Failed to read file as Base64.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        /** Reads a TXT File object to raw text (for client-side highlighting) */
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = (e) => reject(new Error('Failed to read file as text.'));
+                reader.readAsText(file);
+            });
+        }
+
+        /** Displays a temporary status message */
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800', 'bg-blue-100', 'text-blue-800', 'shadow-md');
+            
+            if (type === 'error') {
+                statusMessage.classList.add('bg-red-100', 'text-red-800');
+            } else if (type === 'success') {
+                statusMessage.classList.add('bg-green-100', 'text-green-800');
+            } else {
+                statusMessage.classList.add('bg-blue-100', 'text-blue-800');
+            }
+            statusMessage.classList.remove('hidden');
+        }
+        
+        /** Clears the status and results areas */
+        function resetUI() {
+            statusMessage.classList.add('hidden');
+            resultsArea.classList.add('hidden');
+            
+            // Reset main displays
+            summaryDisplay.textContent = 'Summary will appear here.';
+            expiryDateDisplay.textContent = 'N/A';
+            renewalAlertDisplay.textContent = 'No alert information extracted.';
+            riskClausesList.innerHTML = '<p class="text-gray-500">Risk clauses will be displayed here.</p>';
+            obligationsList.innerHTML = '<p class="text-gray-500">No key obligations extracted.</p>';
+            mitigationList.innerHTML = '<p class="text-gray-500">Mitigation recommendations will be displayed here.</p>';
+            clientSizeDisplay.textContent = '...'; 
+            riskCount.textContent = '0';
+            obligationsCount.textContent = '0';
+            
+            // Reset chat state and UI
+            chatHistory = [];
+            chatDisplay.innerHTML = `
+                <div class="ai-bubble p-3 self-start shadow-md text-sm">
+                    Hello! Upload and analyze a contract to start asking me questions about the document, risks, obligations, and mitigation strategies.
+                </div>
+            `;
+            chatInput.disabled = true;
+            chatSendBtn.disabled = true;
+            recommendationsList.innerHTML = '<span class="text-gray-500 text-sm">Analyze a contract first to unlock the chat assistant!</span>';
+            
+            // Reset document viewer container
+            documentViewerContainer.innerHTML = `<pre id="document-text-display" class="bg-gray-800 text-white p-6 text-sm overflow-y-auto whitespace-pre-wrap h-[70vh] transition duration-300">Upload a file to begin analysis.</pre>`;
+            documentTextDisplay = document.getElementById('document-text-display');
+            
+            document.getElementById('document-status').classList.remove('bg-green-100', 'text-green-800');
+            document.getElementById('document-status').classList.add('bg-yellow-100', 'text-yellow-800');
+            document.getElementById('document-status').innerHTML = 'Document text or PDF viewer will appear here after analysis.';
+            
+            contractRawText = '';
+            analysisData = null;
+            riskFilter.value = 'All';
+            riskSort.value = 'risk-desc';
+        }
+
+        /** Checks inputs and enables the analyze button */
+        function checkInputs() {
+            analyzeBtn.disabled = !(apiKeyInput.value.trim() && contractBase64);
+        }
+
+        // --- Chat UI Management ---
+
+        function addMessageToChat(role, text) {
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 shadow-md text-sm ${role === 'user' ? 'user-bubble' : 'ai-bubble'}`;
+            
+            // Simple markdown to HTML conversion for AI responses
+            let htmlText = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+            
+            bubble.innerHTML = htmlText;
+            chatDisplay.appendChild(bubble);
+            
+            // Store in history
+            chatHistory.push({ role, text });
+            
+            // Scroll to bottom
+            chatDisplay.scrollTop = chatDisplay.scrollHeight;
+        }
+        
+        function updateRecommendations(suggestions) {
+            recommendationsList.innerHTML = '';
+            if (suggestions && suggestions.length > 0) {
+                suggestions.forEach(suggestion => {
+                    const btn = document.createElement('button');
+                    btn.className = 'recommendation-btn px-3 py-1 text-xs rounded-full whitespace-nowrap';
+                    btn.textContent = suggestion;
+                    btn.addEventListener('click', () => {
+                        chatInput.value = suggestion;
+                        handleChat();
+                    });
+                    recommendationsList.appendChild(btn);
+                });
+            } else {
+                 recommendationsList.innerHTML = '<span class="text-gray-500 text-sm">No new suggestions.</span>';
+            }
+        }
+        
+        /** Generate structured recommendations after analysis or chat turn */
+        async function generateRecommendations(apiKey) {
+             if (!analysisData) return;
+
+             const prompt = `Based on the following contract analysis, generate exactly four short, insightful follow-up questions a legal professional might ask to dive deeper into the document, the risks, or the mitigation steps. Focus on high-value, specific queries related to the risks/mitigations. ANALYSIS: ${JSON.stringify(analysisData, null, 2)}`;
+             
+             const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: RECOMMENDATION_SCHEMA,
+                },
+            };
+
+            try {
+                const response = await fetchWithRetry(() => fetch(`${API_URL}?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }));
+                
+                if (!response.ok) throw new Error("Recommendation generation failed.");
+                
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (jsonText) {
+                    const recData = JSON.parse(jsonText);
+                    updateRecommendations(recData.suggestions);
+                }
+
+            } catch (error) {
+                console.warn("Could not generate recommendations:", error.message);
+                updateRecommendations(["What is the exact wording of the highest risk clause?", "Can you rephrase the termination clause for a non-lawyer?", "What insurance policy is required to mitigate the Medium risk?"]);
+            }
+        }
+
+        // --- Chat Logic ---
+
+        async function handleChat() {
+            const userQuery = chatInput.value.trim();
+            const apiKey = apiKeyInput.value.trim();
+
+            if (!userQuery || !apiKey || !analysisData) return;
+
+            addMessageToChat('user', userQuery);
+            chatInput.value = '';
+            chatInput.disabled = true;
+            chatSendBtn.disabled = true;
+            
+            // Placeholder for AI thinking
+            const thinkingBubble = document.createElement('div');
+            thinkingBubble.className = 'ai-bubble p-3 self-start text-sm italic text-gray-500 shadow-md';
+            thinkingBubble.textContent = 'Thinking...';
+            chatDisplay.appendChild(thinkingBubble);
+            chatDisplay.scrollTop = chatDisplay.scrollHeight;
+
+            try {
+                // Prepare chat history for the API payload
+                const chatContents = chatHistory.slice(0, -1).map(msg => ({ // slice(0, -1) excludes the "thinking..." user message just added
+                    role: msg.role === 'user' ? 'user' : 'model', 
+                    parts: [{ text: msg.text }] 
+                }));
+                
+                // Add the current user query
+                chatContents.push({ role: 'user', parts: [{ text: userQuery }] });
+
+                // Define the system instruction for context-awareness
+                const analysisContext = JSON.stringify({
+                    Inferred_Client_Size: analysisData.client_revenue_size,
+                    Summary: analysisData.summary,
+                    Risks: analysisData.risk_clauses.map(r => ({ title: r.clause_title, level: r.risk_level, detail: r.detail })),
+                    Mitigation: analysisData.mitigation_recommendations.map(m => ({ title: m.risk_clause_title, strategy: m.strategy }))
+                });
+
+                const systemInstruction = `You are a helpful Contract Analyst AI. Your answers must be based on the provided document content and the following structured analysis data: ${analysisContext}. When the user asks a specific question about a clause, also refer to the original contract text if needed (provided as a separate part in the prompt).`;
+
+                const payload = {
+                    contents: chatContents, // This now includes the full history
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                };
+
+                const response = await fetchWithRetry(() => fetch(`${API_URL}?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }));
+
+                if (!response.ok) {
+                    const errorJson = await response.json();
+                    throw new Error(errorJson.error?.message || `HTTP Error: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const aiResponseText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't generate a response.";
+
+                // Remove thinking bubble and add final response
+                chatDisplay.removeChild(thinkingBubble);
+                addMessageToChat('ai', aiResponseText);
+                
+                // Generate new recommendations based on the new context
+                generateRecommendations(apiKey);
+
+            } catch (error) {
+                console.error("Chat Error:", error);
+                chatDisplay.removeChild(thinkingBubble);
+                addMessageToChat('ai', `Error: I encountered an issue accessing the analysis or generating a response. (${error.message})`);
+            } finally {
+                chatInput.disabled = false;
+                chatSendBtn.disabled = false;
+            }
+        }
+
+        // --- Rendering Logic (Partial, retained from previous versions) ---
+
+        function renderRiskClauses(data) {
+            // ... (Logic remains the same)
+            if (!data || data.length === 0) {
+                 riskClausesList.innerHTML = '<p class="text-gray-500 italic">No significant risk clauses identified.</p>';
+                 riskCount.textContent = '0';
+                 return;
+            }
+            
+            const filteredAndSortedData = filterAndSortRisks(data);
+
+            riskClausesList.innerHTML = '';
+            riskCount.textContent = filteredAndSortedData.length;
+
+            filteredAndSortedData.forEach((clause, index) => {
+                const riskLevel = clause.risk_level.toLowerCase();
+                const colorClass = `risk-${riskLevel}`;
+                const badgeClass = `bg-${riskLevel === 'high' ? 'red' : riskLevel === 'medium' ? 'yellow' : 'green'}-500`;
+
+                const clauseHtml = `
+                    <div class="p-4 rounded-xl shadow-lg border-t-2 cursor-pointer transition hover:shadow-xl ${colorClass}" data-snippet="${btoa(clause.text_snippet)}" data-index="${index}">
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-bold text-gray-800 text-lg">${clause.clause_title}</h4> 
+                            <span class="text-xs font-semibold px-3 py-1 rounded-full text-white ${badgeClass}">
+                                ${clause.risk_level.toUpperCase()}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-700">${clause.detail}</p>
+                        <p class="text-xs text-gray-500 mt-2 italic">Click to highlight in document view.</p>
+                    </div>
+                `;
+                riskClausesList.insertAdjacentHTML('beforeend', clauseHtml);
+            });
+
+            // Re-attach event listeners for highlighting
+            riskClausesList.querySelectorAll('[data-snippet]').forEach(el => {
+                el.addEventListener('click', () => {
+                    const snippetBase64 = el.getAttribute('data-snippet');
+                    const snippet = atob(snippetBase64);
+                    highlightSnippet(snippet);
+                });
+            });
+        }
+        
+        function renderObligations(data) {
+            obligationsCount.textContent = data.length;
+            if (!data || data.length === 0) {
+                obligationsList.innerHTML = '<p class="text-gray-500 italic">No key obligations extracted.</p>';
+                return;
+            }
+
+            obligationsList.innerHTML = '';
+            data.forEach(ob => {
+                const obHtml = `
+                    <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                        <div class="flex justify-between items-center mb-2">
+                            <h4 class="font-bold text-gray-800">${ob.obligation_title}</h4>
+                            <span class="text-xs font-medium px-3 py-1 rounded-full bg-blue-100 text-blue-800">${ob.responsible_party}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1">Due: <span class="font-semibold text-indigo-600">${ob.due_date}</span></p>
+                    </div>
+                `;
+                obligationsList.insertAdjacentHTML('beforeend', obHtml);
+            });
+        }
+        
+        function renderMitigation(data, clientSize) {
+            clientSizeDisplay.textContent = clientSize;
+            if (!data || data.length === 0) {
+                mitigationList.innerHTML = '<p class="text-gray-500 italic">No specific mitigation recommendations extracted.</p>';
+                return;
+            }
+
+            mitigationList.innerHTML = '';
+            data.forEach(m => {
+                const costClass = m.cost_impact.toLowerCase();
+                let costBadgeClass = '';
+
+                if (costClass === 'high') { costBadgeClass = 'bg-red-100 text-red-800 border-red-200'; }
+                else if (costClass === 'medium') { costBadgeClass = 'bg-yellow-100 text-yellow-800 border-yellow-200'; }
+                else { costBadgeClass = 'bg-green-100 text-green-800 border-green-200'; }
+
+                const mitigationHtml = `
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-md">
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-bold text-indigo-700">${m.risk_clause_title}</h4>
+                            <span class="text-xs font-semibold px-3 py-1 rounded-full border ${costBadgeClass}">
+                                Cost/Effort: ${m.cost_impact}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-700 mt-1">${m.strategy}</p>
+                    </div>
+                `;
+                mitigationList.insertAdjacentHTML('beforeend', mitigationHtml);
+            });
+        }
+
+        function renderDocumentText() {
+            // ... (Logic remains the same for PDF/TXT view)
+            documentViewerContainer.innerHTML = '';
+            documentViewerContainer.classList.add('max-h-[70vh]');
+
+            if (contractMimeType === 'application/pdf' && selectedFile) {
+                const objectUrl = URL.createObjectURL(selectedFile);
+                
+                const iframeHtml = `<iframe src="${objectUrl}" type="application/pdf" width="100%" height="700px" class="w-full h-full rounded-lg"></iframe>`;
+                documentViewerContainer.innerHTML = iframeHtml;
+                documentViewerContainer.style.height = '700px';
+                
+                document.getElementById('document-status').classList.add('bg-yellow-100', 'text-yellow-800');
+                document.getElementById('document-status').classList.remove('bg-green-100', 'text-green-800');
+                document.getElementById('document-status').innerHTML = 'Document is displayed in the built-in PDF viewer. **Note:** Direct highlighting/text search inside this PDF frame is technically restricted. Please use the Risk Clauses tab to view the extracted snippets.';
+
+            } else if (contractRawText) {
+                const preHtml = `
+                    <pre id="document-text-display" class="bg-gray-800 text-white p-6 text-sm overflow-y-auto whitespace-pre-wrap h-full transition duration-300">
+                        ${contractRawText}
+                    </pre>
+                `;
+                documentViewerContainer.innerHTML = preHtml;
+                documentViewerContainer.style.height = '700px';
+
+                documentTextDisplay = document.getElementById('document-text-display');
+
+                document.getElementById('document-status').classList.remove('bg-yellow-100', 'text-yellow-800');
+                document.getElementById('document-status').classList.add('bg-green-100', 'text-green-800');
+                document.getElementById('document-status').innerHTML = 'Full contract text loaded. Click a risk clause to see the exact text snippet highlighted.';
+            } else {
+                 resetDocumentViewer();
+            }
+        }
+        
+        function renderResults(analysis) {
+            analysisData = analysis;
+            
+            // 1. Summary & Alerts
+            summaryDisplay.textContent = analysis.summary;
+            expiryDateDisplay.textContent = analysis.expiry_date || 'N/A';
+            renewalAlertDisplay.textContent = analysis.renewal_alert || 'N/A';
+
+            // 2. Risk Clauses
+            renderRiskClauses(analysis.risk_clauses);
+
+            // 3. Obligations
+            renderObligations(analysis.obligations);
+
+            // 4. Mitigation
+            renderMitigation(analysis.mitigation_recommendations, analysis.client_revenue_size);
+
+            // 5. Document Text/Viewer
+            renderDocumentText();
+            
+            // 6. Enable Chat and generate initial recommendations
+            chatInput.disabled = false;
+            chatSendBtn.disabled = false;
+            generateRecommendations(apiKeyInput.value.trim());
+
+            resultsArea.classList.remove('hidden');
+            // Ensure first tab is active
+            switchTab('summary'); 
+        }
+
+        // --- Filtering/Sorting Logic ---
+
+        const riskLevelMap = { 'High': 3, 'Medium': 2, 'Low': 1 };
+
+        function filterAndSortRisks(data) {
+            // ... (Logic remains the same)
+            const filterValue = riskFilter.value;
+            const sortValue = riskSort.value;
+            
+            let filtered = data;
+            if (filterValue !== 'All') {
+                filtered = data.filter(clause => clause.risk_level === filterValue);
+            }
+
+            let sorted = [...filtered];
+
+            if (sortValue === 'risk-desc') {
+                sorted.sort((a, b) => riskLevelMap[b.risk_level] - riskLevelMap[a.risk_level]);
+            } else if (sortValue === 'risk-asc') {
+                sorted.sort((a, b) => riskLevelMap[a.risk_level] - riskLevelMap[b.risk_level]);
+            } else if (sortValue === 'title-asc') {
+                sorted.sort((a, b) => a.clause_title.localeCompare(b.clause_title));
+            }
+
+            return sorted;
+        }
+
+        // --- Highlighting Logic ---
+        
+        function highlightSnippet(snippet) {
+            // ... (Logic remains the same)
+            switchTab('document');
+            
+            if (!contractRawText || !documentTextDisplay) {
+                showStatus(`Snippet: "${snippet}" - Full highlighting is unavailable for PDFs, but this is the key text identified by the model.`, 'info');
+                return;
+            }
+            
+            documentTextDisplay.innerHTML = contractRawText; 
+
+            const originalText = documentTextDisplay.textContent;
+            const escapedSnippet = snippet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escapedSnippet, 'gi');
+            
+            if (originalText.match(regex)) {
+                const highlightedText = originalText.replace(regex, (match) => `<span class="highlight" id="highlighted-snippet">${match}</span>`);
+                documentTextDisplay.innerHTML = highlightedText;
+
+                const highlightedElement = document.getElementById('highlighted-snippet');
+                if (highlightedElement) {
+                    highlightedElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                 showStatus("Could not find the exact snippet for highlighting.", 'error');
+            }
+        }
+
+        // --- Tab Switching Logic ---
+
+        function switchTab(tabName) {
+            // Deactivate all buttons and panels
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+
+            // Activate the selected button and panel
+            const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+            const activePanel = document.getElementById(`tab-${tabName}`);
+
+            if (activeBtn && activePanel) {
+                activeBtn.classList.add('active');
+                activePanel.classList.remove('hidden');
+            }
+        }
+
+        // --- Core Analysis Logic (Same as before) ---
+
+        async function analyzeContract() {
+            resetUI();
+            const apiKey = apiKeyInput.value.trim();
+
+            if (!apiKey || !contractBase64) {
+                showStatus("Please provide both an API Key and a selected contract file.", 'error');
+                return;
+            }
+
+            analyzeBtn.disabled = true;
+            showStatus("Sending document to Gemini for analysis and inferring client size... This may take a moment.", 'info');
+
+            const systemInstruction = `You are an expert Contract Risk Analyst. Your first task is to determine the client's approximate revenue size ('Small', 'Medium', or 'Large') based on the document's content (e.g., liability caps, contract value, scope of work). Then, review the document and return a strictly structured JSON object. Mitigation advice MUST be generated based on this inferred client size: for a Large client, suggest aggressive negotiation and leveraging market position; for a Small client, suggest accepting standard clauses but focusing on insurance or liability caps. The JSON MUST be valid.`;
+
+            const userPrompt = `Analyze the uploaded contract document. First, determine the client revenue size (Small, Medium, or Large). Then, extract risks, obligations, and key dates. Provide mitigation recommendations tailored to the inferred client's size. Return the strictly defined structured JSON analysis. Ensure 'text_snippet' contains the *exact* text for highlighting.`;
+
+            const parts = [
+                { inlineData: { data: contractBase64, mimeType: contractMimeType } },
+                { text: userPrompt }
+            ];
+
+            const payload = {
+                contents: [{ parts: parts }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: ANALYSIS_SCHEMA,
+                },
+            };
+
+            try {
+                const response = await fetchWithRetry(() => fetch(`${API_URL}?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }));
+
+                if (!response.ok) {
+                    const errorJson = await response.json();
+                    throw new Error(errorJson.error?.message || `HTTP Error: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (jsonText) {
+                    const analysis = JSON.parse(jsonText);
+                    showStatus("Analysis complete! Results displayed below.", 'success');
+                    renderResults(analysis);
+                } else {
+                    throw new Error("Analysis failed or returned an incomplete structure from LLM. Check the response structure.");
+                }
+
+            } catch (error) {
+                console.error("Analysis Error:", error);
+                showStatus(`Analysis Failed: ${error.message}. Please check your API Key and the console for details.`, 'error');
+            } finally {
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        // --- Event Listeners ---
+        
+        fileUploadInput.addEventListener('change', async (e) => {
+            selectedFile = e.target.files[0] || null;
+            contractBase64 = '';
+            contractMimeType = ''; 
+            contractRawText = '';
+            checkInputs();
+            resetUI();
+
+            if (selectedFile) {
+                contractMimeType = selectedFile.type || (selectedFile.name.endsWith('.pdf') ? 'application/pdf' : 'text/plain');
+                
+                if (!['application/pdf', 'text/plain'].includes(contractMimeType)) {
+                    showStatus(`Unsupported file type: ${contractMimeType}. Please use a PDF or TXT file.`, 'error');
+                    fileUploadInput.value = null; 
+                    return;
+                }
+
+                try {
+                    showStatus(`Reading file content for Base64 encoding...`, 'info');
+                    contractBase64 = await readFileAsBase64(selectedFile);
+                    
+                    if (contractMimeType === 'text/plain') {
+                         contractRawText = await readFileAsText(selectedFile);
+                    }
+                    
+                    showStatus(`File selected and encoded (${selectedFile.name}). Ready to analyze.`, 'info');
+                } catch (error) {
+                    showStatus(error.message, 'error');
+                    fileUploadInput.value = null; 
+                }
+            }
+            checkInputs();
+            renderDocumentText(); 
+        });
+
+        apiKeyInput.addEventListener('input', checkInputs);
+        analyzeBtn.addEventListener('click', analyzeContract);
+        
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        riskFilter.addEventListener('change', () => {
+            if (analysisData) renderRiskClauses(analysisData.risk_clauses);
+        });
+        riskSort.addEventListener('change', () => {
+            if (analysisData) renderRiskClauses(analysisData.risk_clauses);
+        });
+        
+        // Chat interaction via button or Enter key
+        chatSendBtn.addEventListener('click', handleChat);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !chatSendBtn.disabled) {
+                handleChat();
+            }
+        });
+
+        // Initial setup
+        resetUI();
+        switchTab('summary');
+        documentTextDisplay = document.getElementById('document-text-display');
+    </script>
+</body>
+</html>
